@@ -1,55 +1,61 @@
+const crypto = require('crypto');
 const { getPool, isMySQLEnabled } = require('../config/db');
+const { validateProposalInput, validateProposalContent } = require('../utils/validation');
 const { getLocalProposals, saveLocalProposal } = require('../utils/localDb');
 const { generateProposalWithGroq } = require('../services/groqService');
 
 async function generateProposal(req, res) {
   try {
-    const proposalData = await generateProposalWithGroq(req.body);
+    const input = validateProposalInput(req.body);
+    if (input.error) {
+      return res.status(400).json({ error: input.error });
+    }
+
+    const proposalData = await generateProposalWithGroq(input.value);
     res.json(proposalData);
   } catch (error) {
+    // Details stay in the server log; the upstream error text is not sent to clients.
     console.error('Generate proposal error:', error.message);
 
-    res.status(500).json({
-      error: 'Failed to generate proposal.',
-      details: error.message
+    res.status(502).json({
+      error: 'Failed to generate proposal.'
     });
   }
 }
 
-async function saveProposal(req, res) {
-  const {
-    coupleNames,
-    weddingDate,
-    venue,
-    city,
-    events,
-    packageType,
-    specialRequests,
-    theme,
-    proposal
-  } = req.body;
+function buildProposalRecord(body) {
+  const input = validateProposalInput(body);
+  if (input.error) return { error: input.error };
+  const content = validateProposalContent(body && body.proposal);
+  if (content.error) return { error: content.error };
 
-  if (!proposal) {
-    return res.status(400).json({
-      error: 'No proposal content to save.'
-    });
-  }
+  const { coupleNames, weddingDate, venue, city, events, packageType, specialRequests, theme } = input.value;
 
-  const proposalRecord = {
-    id: 'prop_' + Date.now(),
-    coupleNames: coupleNames && coupleNames.trim() ? coupleNames.trim() : 'Unnamed Couple',
-    weddingDate: weddingDate || 'TBD',
-    venue: venue && venue.trim() ? venue.trim() : 'Not specified',
-    city: city && city.trim() ? city.trim() : 'Not specified',
-    events: Array.isArray(events) && events.length > 0 ? events : ['General Coverage'],
-    packageType: packageType || 'Standard',
-    specialRequests: specialRequests || '',
-    theme: theme || 'dark',
-    proposal,
-    createdAt: new Date().toISOString()
+  return {
+    record: {
+      // randomUUID avoids PRIMARY KEY collisions when two saves land in the same millisecond
+      id: 'prop_' + crypto.randomUUID(),
+      coupleNames: coupleNames || 'Unnamed Couple',
+      weddingDate: weddingDate || 'TBD',
+      venue: venue || 'Not specified',
+      city: city || 'Not specified',
+      events: events.length > 0 ? events : ['General Coverage'],
+      packageType: packageType || 'Standard',
+      specialRequests: specialRequests || '',
+      theme,
+      proposal: content.value,
+      createdAt: new Date().toISOString()
+    }
   };
+}
 
+async function saveProposal(req, res) {
   try {
+    const { record: proposalRecord, error } = buildProposalRecord(req.body);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
     if (isMySQLEnabled()) {
       const pool = getPool();
 
@@ -140,6 +146,7 @@ async function getProposals(req, res) {
 }
 
 module.exports = {
+  buildProposalRecord,
   generateProposal,
   saveProposal,
   getProposals

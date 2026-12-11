@@ -155,7 +155,8 @@ Content requirements:
 
   if (!groqResponse.ok) {
     const errorText = await groqResponse.text();
-    throw new Error(errorText);
+    // Log a short excerpt for debugging; never forward it to API clients.
+    throw new Error(`Groq API returned HTTP ${groqResponse.status}: ${errorText.slice(0, 300)}`);
   }
 
   const data = await groqResponse.json();
@@ -165,21 +166,17 @@ Content requirements:
     throw new Error('Groq returned empty response.');
   }
 
-  console.log('Raw Groq content:', content);
-
   let parsedData;
 
   try {
     parsedData = JSON.parse(content);
   } catch (error) {
-    console.error('Groq JSON parse error:', error);
-    console.error('Raw Groq content:', content);
+    // The raw model output contains client details, so only its size is logged.
+    console.error('Groq JSON parse error:', error.message, `(content length ${content.length})`);
     throw new Error('Groq response was not valid JSON.');
   }
 
   const proposalData = normalizeProposalData(parsedData);
-
-  console.log('Final proposal sent to frontend:', proposalData);
 
   if (
     !proposalData.introduction &&
