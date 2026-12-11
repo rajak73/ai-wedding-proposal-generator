@@ -30,11 +30,13 @@ In the Render Web Service settings, navigate to the **Environment** tab and add 
 
 | Key | Value | Description |
 | :--- | :--- | :--- |
-| `PORT` | `5001` | Server port (Render automatically overrides this, but good to define). |
-| `GEMINI_API_KEY` | `AIzaSy...` | Your production Google Gemini API key. |
-| `FIREBASE_PROJECT_ID` | `your-prod-id` | Your production Firebase Project ID. |
-| `FIREBASE_CLIENT_EMAIL` | `firebase-adminsdk...` | Your Firebase Service Account Email. |
-| `FIREBASE_PRIVATE_KEY` | `-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----` | Your Firebase Service Account Private Key. Make sure to paste it with double quotes if it has newlines. |
+| `GROQ_API_KEY` | *(from console.groq.com)* | Required for AI generation. |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | *(your MySQL provider)* | Production database. Without it the backend falls back to a local JSON file that Render deletes on every deploy/restart. |
+| `API_ACCESS_TOKEN` | *(a long random string)* | Strongly recommended: protects the saved client proposals and your Groq quota. Share it only with studio staff; the frontend asks for it once per browser. |
+| `CORS_ORIGIN` | `https://your-app.vercel.app` | Your Vercel URL (comma-separated if several). |
+| `GENERATE_RATE_LIMIT_PER_HOUR` | `20` | Optional per-IP limit on AI generations. |
+
+Render sets `PORT` automatically.
 
 4. Click **Save Changes** and Render will trigger a deployment. Copy the generated Web Service URL (e.g. `https://thereelshoot-proposal-api.onrender.com`).
 
@@ -78,15 +80,9 @@ Create a file named `vercel.json` inside the `frontend` directory:
 
 ---
 
-## Part 3: Production Firebase Cloud Firestore Setup
+## Part 3: Production MySQL
 
-If you wish to use a live Firestore database in production instead of local file fallback:
-
-1. Open the [Firebase Console](https://console.firebase.google.com/).
-2. Create or select a project.
-3. Click on **Firestore Database** in the left menu and click **Create Database**.
-4. Set database location and select **Start in production mode**.
-5. Enable the database.
-6. Go to **Project Settings** -> **Service Accounts**.
-7. Click **Generate New Private Key**. A JSON file will download.
-8. Extract `project_id`, `client_email`, and `private_key` from this JSON and add them to the Render environment variables as configured in Part 1.
+1. Create a MySQL 8 database with any provider (for example Railway, Aiven, PlanetScale-compatible MySQL, or your own server).
+2. Put its connection details in the `MYSQL_*` variables on Render.
+3. On startup the backend connects and creates the `proposals` table if it doesn't exist (see `schema.sql` and `database_schema.md`). The server only starts accepting requests after this step, so no proposals are written to the temporary local file by mistake.
+4. Check the Render logs for `MySQL Database connected successfully.` If you see `Falling back to local file DB`, the connection settings are wrong and history will be lost on the next deploy.

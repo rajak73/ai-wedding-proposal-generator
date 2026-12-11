@@ -1,113 +1,101 @@
 # AI Wedding Coverage Proposal Generator - thereelshoot
 
-This is a production-ready, full-stack web application designed for **thereelshoot** (a luxury wedding photography and videography studio). The application enables the studio to generate, customize, download, and log high-end personalized wedding photography proposals within 2 minutes using Google Gemini AI and Cloud Firestore.
+A full-stack tool for **thereelshoot** (a wedding photography and videography studio) to generate personalised wedding coverage proposals with AI, keep a history of them, see simple analytics and export a branded PDF.
 
----
+## Stack
 
-## Key Features
+| Part | Technology |
+| :--- | :--- |
+| Frontend | React 19 + Vite, Tailwind CSS v4, html2pdf.js (deployed on Vercel) |
+| Backend | Node.js (>= 18) + Express 4 (deployed on Render) |
+| AI | [Groq](https://console.groq.com) chat completions, model `llama-3.1-8b-instant`, JSON mode |
+| Database | MySQL (`proposals` table, created automatically). If MySQL can't be reached, the backend falls back to a local JSON file (`backend/mockDb.json`, development only) |
 
-1. **Luxury Wedding-Themed UI**: An elegant obsidian dark theme with champagne gold accents, responsive cards, micro-animations, and glassmorphism.
-2. **AI Proposal Engine (Gemini 1.5 Flash)**: Generates 4 tailored proposal sections (Photographer Introduction, Event-by-Event Coverage Plan, What to Expect deliverables list, and a Creative Pre-Wedding Concept photoshoot storyline) returned in rigid structured JSON format.
-3. **Interactive Tabs**: An intuitive tab selector displaying each generated section with instant "Copy to Clipboard" capabilities.
-4. **Branded PDF Export**: Generates a downloadable, beautifully styled and formatted print-ready PDF matching **thereelshoot** luxury studio branding.
-5. **Proposal History Log**: A searchable history database allowing users to view, search, and reload previously generated proposals.
-6. **Admin Analytics Dashboard**: Computes real-time business metrics including:
-   - Total Proposals Generated
-   - Most Popular Package Tier
-   - Most Popular City Market
-   - Daily Proposal Generation Trend represented via a custom-designed SVG area chart.
-7. **Dual-Database Failover**: Automatically runs locally using an out-of-the-box local JSON database (`mockDb.json`) if Firebase Firestore credentials are not yet configured.
+## Features
 
----
+1. **AI proposal engine**: four sections (photographer introduction, event-by-event coverage plan, what to expect, pre-wedding concept) returned as structured JSON.
+2. **Tabs with copy-to-clipboard** for each section and a **branded PDF export**.
+3. **Proposal history**: searchable list of saved proposals that can be reopened.
+4. **Analytics dashboard**: total proposals, most popular package and city, 7-day trend.
+5. **Offline-friendly frontend**: if the API is unreachable the UI falls back to a local sample proposal and browser storage.
 
-## Folder Structure
+## Folder structure
 
 ```
 ai-wedding-proposal-generator/
 ├── backend/
-│   ├── .env.example
-│   ├── package.json
-│   ├── server.js
-│   └── mockDb.json (Local file database fallback)
+│   ├── app.js                  Express app (routes, CORS, auth, rate limits, error handler)
+│   ├── server.js               Starts the server after the database is initialised
+│   ├── config/db.js            MySQL pool + table creation, local-file fallback switch
+│   ├── controllers/            Proposal + analytics handlers
+│   ├── routes/                 /api routes
+│   ├── services/groqService.js Groq prompt + response normalisation
+│   ├── middleware/             Access-token check, rate limiting
+│   ├── utils/                  Validation, local JSON database
+│   ├── tests/                  node:test API tests
+│   └── .env.example
 ├── frontend/
-│   ├── dist/ (Production build files)
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── DashboardView.jsx
-│   │   │   ├── Form.jsx
-│   │   │   ├── HistoryView.jsx
-│   │   │   ├── ProposalView.jsx
-│   │   │   └── Spinner.jsx
-│   │   ├── App.css (Reset boilerplate styles)
-│   │   ├── App.jsx (Main coordinator/router view)
-│   │   ├── index.css (Tailwind v4 directive & fonts)
-│   │   └── main.jsx
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js (Proxy to backend port 5001)
-├── database_schema.md (Database structural documentation)
-├── deployment_guide.md (Vercel & Render step-by-step guidelines)
-└── README.md
+│   ├── src/ (App.jsx, components/)
+│   ├── vercel.json             /api rewrite to the Render backend + SPA fallback
+│   └── .env.example
+├── schema.sql / database_schema.md
+└── deployment_guide.md
 ```
 
----
-
-## Setup & Running Guide
+## Setup
 
 ### Prerequisites
-- Node.js (version >= 18.0.0)
-- Google Gemini API key (Obtain one at [Google AI Studio](https://aistudio.google.com/))
+- Node.js >= 18
+- A Groq API key
+- MySQL 8 (optional for local development: without it the backend uses `backend/mockDb.json`)
 
-### 1. Backend Setup
-1. Open the backend folder:
-   ```bash
-   cd backend
-   ```
-2. Create your `.env` file by copying the template:
-   ```bash
-   cp .env.example .env
-   ```
-3. Open `.env` and fill in your `GEMINI_API_KEY`:
-   ```env
-   GEMINI_API_KEY=your_actual_key_here
-   ```
-   *(Optional: If you wish to connect to a remote Cloud Firestore database, fill in the `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` values).*
-4. Run the backend server in development mode:
-   ```bash
-   npm run dev
-   ```
-   The backend API will run on `http://localhost:5001`.
+### Backend
+```bash
+cd backend
+cp .env.example .env     # fill in GROQ_API_KEY and the MYSQL_* values
+npm install
+npm run dev              # http://localhost:5002
+```
 
-### 2. Frontend Setup
-1. Open the frontend folder:
-   ```bash
-   cd ../frontend
-   ```
-2. Run the Vite development server:
-   ```bash
-   npm run dev
-   ```
-   The frontend app will launch at `http://localhost:5173`.
-3. Open your browser and navigate to `http://localhost:5173`.
+### Frontend
+```bash
+cd frontend
+cp .env.example .env     # VITE_API_BASE_URL, default http://127.0.0.1:5002/api
+npm install
+npm run dev              # http://localhost:5173
+```
 
----
+## Environment variables (backend)
 
-## API Endpoints Reference
+| Variable | Required | Purpose |
+| :--- | :--- | :--- |
+| `GROQ_API_KEY` | yes | Groq API key used by `/api/generate`. |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | for MySQL | Connection settings. The `proposals` table is created on startup. |
+| `USE_LOCAL_DB` | no | `true` skips MySQL and always uses the local JSON file. |
+| `API_ACCESS_TOKEN` | recommended | When set, every `/api` request needs `Authorization: Bearer <token>`. The frontend asks for this key once and remembers it in the browser. When unset the API is open (a warning is logged). |
+| `CORS_ORIGIN` | recommended | Comma-separated allowed frontend origins. Unset = any origin. |
+| `GENERATE_RATE_LIMIT_PER_HOUR` | no | Per-IP limit for `/api/generate` (default 20). |
+| `API_RATE_LIMIT_PER_15_MIN` | no | Per-IP limit for all `/api` routes (default 300). |
+| `PORT` | no | Default 5002. |
 
-The backend Express application exposes the following `/api` endpoints:
+## API
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/generate` | Generates a 4-section wedding proposal using the Gemini API. |
-| `POST` | `/api/proposals` | Saves a generated proposal record to Firestore / local file database. |
-| `GET` | `/api/proposals` | Fetches the list of all saved proposals (sorted by date descending). |
-| `GET` | `/api/analytics` | Computes aggregate totals, package percentages, and chronological trends. |
+| `POST` | `/api/generate` | Generate a 4-section proposal with Groq. Invalid input returns 400. |
+| `POST` | `/api/proposals` | Save a generated proposal (MySQL or local file). |
+| `GET` | `/api/proposals` | List saved proposals, newest first. |
+| `GET` | `/api/analytics` | Totals, most popular package/city, 7-day trend. |
 
----
+All `/api` routes require the access token when `API_ACCESS_TOKEN` is set, and are rate limited per IP.
 
-## Production Build & Check
-To compile a highly optimized build of the frontend for deployment:
+## Tests
+
 ```bash
-npm run build
+cd backend
+npm test    # node:test; uses a temporary local JSON database and a stubbed Groq call
 ```
-This output is saved to the `dist/` folder.
+
+## Deployment
+
+See [deployment_guide.md](deployment_guide.md) (Render backend + Vercel frontend).
