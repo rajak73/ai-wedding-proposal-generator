@@ -18,9 +18,15 @@ const mysqlConfig = {
 };
 
 async function initializeDatabase() {
+  // Set USE_LOCAL_DB=true to skip MySQL entirely (local development / tests).
+  if (process.env.USE_LOCAL_DB === 'true') {
+    console.log('USE_LOCAL_DB=true: using the local JSON file database.');
+    useMySQL = false;
+    return;
+  }
+
   try {
-    console.log('Trying MySQL with user:', mysqlConfig.user);
-    console.log('Password loaded:', mysqlConfig.password ? 'YES' : 'NO');
+    console.log('Connecting to MySQL...');
 
     pool = mysql.createPool(mysqlConfig);
 

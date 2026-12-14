@@ -9,6 +9,34 @@ import Spinner from './components/Spinner';
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5002/api';
 
+const ACCESS_KEY_STORAGE = 'thereelshoot_api_key';
+
+// Calls the backend with the studio access key (if one was entered).
+// When the backend has API_ACCESS_TOKEN set and answers 401, ask for the key,
+// remember it in this browser, and retry once. With no token configured on
+// the backend this behaves exactly like a plain fetch.
+async function apiFetch(path, options = {}) {
+  const send = (key) => {
+    const headers = { ...(options.headers || {}) };
+    if (key) headers.Authorization = `Bearer ${key}`;
+    return fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  };
+
+  const usedKey = localStorage.getItem(ACCESS_KEY_STORAGE);
+  const response = await send(usedKey);
+  if (response.status !== 401) return response;
+
+  // Another request may already have stored a new key while this one was in flight.
+  let key = localStorage.getItem(ACCESS_KEY_STORAGE);
+  if (!key || key === usedKey) {
+    const entered = window.prompt('Enter the studio access key to use the proposal generator:');
+    if (!entered || !entered.trim()) return response;
+    key = entered.trim();
+    localStorage.setItem(ACCESS_KEY_STORAGE, key);
+  }
+  return send(key);
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState('generator');
   const [isLoading, setIsLoading] = useState(false);
@@ -191,7 +219,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
 
   const fetchHistory = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/proposals`);
+      const response = await apiFetch(`/proposals`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch proposal history.');
@@ -208,7 +236,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
 
   const fetchAnalytics = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/analytics`);
+      const response = await apiFetch(`/analytics`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch analytics.');
@@ -234,7 +262,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
   let usedFallback = false;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/generate`, {
+    const response = await apiFetch(`/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formData)
@@ -256,7 +284,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
 
   // Always try to save generated proposal to backend MySQL
   try {
-    const saveResponse = await fetch(`${API_BASE_URL}/proposals`, {
+    const saveResponse = await apiFetch(`/proposals`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -276,7 +304,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
     await fetchAnalytics();
 
     if (usedFallback) {
-      setErrorMessage('Gemini failed, so a local mock proposal was generated and saved to MySQL history.');
+      setErrorMessage('AI generation failed, so a local sample proposal was generated and saved to history.');
     }
   } catch (saveErr) {
     console.warn('Save failed, saving to localStorage only:', saveErr);
@@ -311,7 +339,7 @@ ${pType === 'Premium' ? `*   **Drone Integration**: Breathtaking aerial perspect
     setErrorMessage(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/proposals`, {
+      const response = await apiFetch(`/proposals`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

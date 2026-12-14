@@ -16,7 +16,7 @@ Each record in this table represents a single generated wedding photography and 
 
 | Column Name | MySQL Data Type | Nullable | Key | Default | Description |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `VARCHAR(50)` | No | PRI | *None* | Unique proposal identifier prefixed with `prop_` followed by epoch timestamp (e.g., `prop_1780904480856`). |
+| `id` | `VARCHAR(50)` | No | PRI | *None* | Unique proposal identifier: `prop_` followed by a random UUID (older rows use an epoch timestamp, e.g. `prop_1780904480856`). |
 | `couple_names` | `VARCHAR(255)` | No | | *None* | Names of the wedding couple. |
 | `wedding_date` | `VARCHAR(50)` | No | | *None* | Scheduled wedding date (stored in `YYYY-MM-DD` or custom text format). |
 | `venue` | `VARCHAR(255)` | No | | *None* | Specific wedding venue name. |
