@@ -1,4 +1,3 @@
-import React from 'react';
 import { BarChart3, TrendingUp, Compass, Award, Calendar } from 'lucide-react';
 
 export default function DashboardView({ analytics }) {

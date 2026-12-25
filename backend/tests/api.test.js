@@ -31,12 +31,22 @@ const { generateLimiter, apiLimiter } = require('../middleware/rateLimit');
 let server;
 let base;
 
-const call = (method, url, body, headers = {}) =>
-  fetch(`${base}${url}`, {
+const TOKEN = 'studio-key-123';
+const AUTH = { Authorization: `Bearer ${TOKEN}` };
+
+// Sends the studio key unless the test passes its own headers.
+const call = (method, url, body, headers = AUTH, origin = base) =>
+  fetch(`${origin}${url}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
   });
+
+async function listen(app) {
+  const srv = app.listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  return srv;
+}
 
 const validBody = {
   coupleNames: 'Asha & Ravi',
@@ -51,8 +61,7 @@ const validBody = {
 const proposal = { introduction: 'Hi', coveragePlan: 'Plan', whatToExpect: 'Album', preWeddingConcept: 'Beach' };
 
 before(async () => {
-  server = createApp().listen(0);
-  await new Promise((r) => server.once('listening', r));
+  server = await listen(createApp());
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
@@ -62,7 +71,7 @@ after(() => {
 });
 
 beforeEach(() => {
-  delete process.env.API_ACCESS_TOKEN;
+  process.env.API_ACCESS_TOKEN = TOKEN;
   generateLimiter.reset();
   apiLimiter.reset();
   groqCalls.length = 0;
@@ -151,18 +160,42 @@ describe('save and list (local JSON DB)', () => {
   });
 });
 
-describe('optional access token', () => {
-  test('open when API_ACCESS_TOKEN is not set (backwards compatible)', async () => {
-    assert.equal((await call('GET', '/api/proposals')).status, 200);
+describe('access control (fails closed)', () => {
+  test('without API_ACCESS_TOKEN on the server, /api refuses every request with 503', async () => {
+    delete process.env.API_ACCESS_TOKEN;
+    await call('POST', '/api/proposals', { ...validBody, proposal }, {});
+    for (const [method, url] of [['GET', '/api/proposals'], ['GET', '/api/analytics'], ['POST', '/api/generate']]) {
+      const res = await call(method, url, method === 'POST' ? validBody : undefined, {});
+      assert.equal(res.status, 503, `${method} ${url}`);
+    }
+    assert.equal(groqCalls.length, 0);
+    assert.equal((await call('GET', '/', undefined, {})).status, 200, 'the health check stays open');
   });
 
-  test('when set, requests without the token get 401 and with it succeed', async () => {
-    process.env.API_ACCESS_TOKEN = 'studio-key-123';
-    assert.equal((await call('GET', '/api/proposals')).status, 401);
-    assert.equal((await call('POST', '/api/generate', validBody)).status, 401);
+  test('requests without the right token get 401; with it they succeed', async () => {
+    assert.equal((await call('GET', '/api/proposals', undefined, {})).status, 401);
+    assert.equal((await call('POST', '/api/generate', validBody, {})).status, 401);
     assert.equal(groqCalls.length, 0);
     assert.equal((await call('GET', '/api/proposals', undefined, { Authorization: 'Bearer wrong' })).status, 401);
-    assert.equal((await call('GET', '/api/proposals', undefined, { Authorization: 'Bearer studio-key-123' })).status, 200);
-    assert.equal((await call('GET', '/api/analytics', undefined, { 'x-api-key': 'studio-key-123' })).status, 200);
+    assert.equal((await call('GET', '/api/proposals')).status, 200);
+    assert.equal((await call('GET', '/api/analytics', undefined, { 'x-api-key': TOKEN })).status, 200);
+  });
+
+  test('CORS: no cross-origin access unless the origin is listed in CORS_ORIGIN', async () => {
+    const cross = { ...AUTH, Origin: 'https://evil.example' };
+    assert.equal((await call('GET', '/api/proposals', undefined, cross)).headers.get('access-control-allow-origin'), null);
+
+    process.env.CORS_ORIGIN = 'https://studio.vercel.app/';
+    const srv = await listen(createApp());
+    delete process.env.CORS_ORIGIN;
+    try {
+      const origin = `http://127.0.0.1:${srv.address().port}`;
+      const allowed = await call('GET', '/api/proposals', undefined, { ...AUTH, Origin: 'https://studio.vercel.app' }, origin);
+      assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://studio.vercel.app');
+      const other = await call('GET', '/api/proposals', undefined, cross, origin);
+      assert.equal(other.headers.get('access-control-allow-origin'), null);
+    } finally {
+      srv.close();
+    }
   });
 });

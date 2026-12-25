@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Search, Calendar, MapPin, Tag, ChevronRight, Inbox } from 'lucide-react';
 
 export default function HistoryView({ proposals, onSelectProposal }) {

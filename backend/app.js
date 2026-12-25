@@ -8,14 +8,13 @@ const { requireApiToken } = require('./middleware/auth');
 const { apiLimiter } = require('./middleware/rateLimit');
 
 // CORS_ORIGIN: comma-separated list of allowed frontend origins.
-// Unset = allow all origins (previous behaviour, logged as a warning).
+// Unset = no cross-origin access (same-origin callers, such as the Vercel /api rewrite, still work).
 function corsOptions() {
   const origins = (process.env.CORS_ORIGIN || '')
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  if (origins.length === 0) return {};
-  return { origin: origins };
+  return { origin: origins.length ? origins : false };
 }
 
 function createApp() {
