@@ -17,7 +17,7 @@ A full-stack tool for **thereelshoot** (a wedding photography and videography st
 2. **Tabs with copy-to-clipboard** for each section and a **branded PDF export**.
 3. **Proposal history**: searchable list of saved proposals that can be reopened.
 4. **Analytics dashboard**: total proposals, most popular package and city, 7-day trend.
-5. **Offline-friendly frontend**: if the API is unreachable the UI falls back to a local sample proposal and browser storage.
+5. **Honest failures**: if generating or saving fails, staff see the reason with a Retry button and the form keeps what they typed. The app never shows or saves a made-up proposal.
 
 ## Folder structure
 
@@ -72,8 +72,8 @@ npm run dev              # http://localhost:5173
 | `GROQ_API_KEY` | yes | Groq API key used by `/api/generate`. |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | for MySQL | Connection settings. The `proposals` table is created on startup. |
 | `USE_LOCAL_DB` | no | `true` skips MySQL and always uses the local JSON file. |
-| `API_ACCESS_TOKEN` | recommended | When set, every `/api` request needs `Authorization: Bearer <token>`. The frontend asks for this key once and remembers it in the browser. When unset the API is open (a warning is logged). |
-| `CORS_ORIGIN` | recommended | Comma-separated allowed frontend origins. Unset = any origin. |
+| `API_ACCESS_TOKEN` | yes | Every `/api` request needs `Authorization: Bearer <token>`. The frontend asks for this key once and remembers it in the browser. When unset, `/api` answers 503: the saved proposals hold clients' personal details, so the API never runs open. For local development any value works. |
+| `CORS_ORIGIN` | yes, if the frontend calls the backend directly | Comma-separated allowed frontend origins, e.g. `https://ai-wedding-proposal-generator.vercel.app`. Unset = no cross-origin browser access. |
 | `GENERATE_RATE_LIMIT_PER_HOUR` | no | Per-IP limit for `/api/generate` (default 20). |
 | `API_RATE_LIMIT_PER_15_MIN` | no | Per-IP limit for all `/api` routes (default 300). |
 | `PORT` | no | Default 5002. |
@@ -87,7 +87,7 @@ npm run dev              # http://localhost:5173
 | `GET` | `/api/proposals` | List saved proposals, newest first. |
 | `GET` | `/api/analytics` | Totals, most popular package/city, 7-day trend. |
 
-All `/api` routes require the access token when `API_ACCESS_TOKEN` is set, and are rate limited per IP.
+All `/api` routes require the access token and are rate limited per IP. `GET /` is an open health check.
 
 ## Tests
 

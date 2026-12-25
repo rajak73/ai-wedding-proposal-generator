@@ -1,11 +1,9 @@
-import React, { useState, useRef } from 'react';
-import { Copy, Download, Save, Check, Award, Calendar, MapPin, Sparkles, BookOpen } from 'lucide-react';
-import html2pdf from 'html2pdf.js';
+import { useState, useRef } from 'react';
+import { Copy, Download, Save, Check } from 'lucide-react';
 
 export default function ProposalView({ coupleNames, weddingDate, venue, city, events, packageType, specialRequests, proposal, onSave, isSaving, alreadySaved, theme = 'dark' }) {
   const [activeTab, setActiveTab] = useState('intro');
   const [copiedSection, setCopiedSection] = useState(null);
-  const [saveSuccess, setSaveSuccess] = useState(alreadySaved || false);
   const pdfRef = useRef(null);
   const isLight = theme === 'light';
 
@@ -26,17 +24,8 @@ export default function ProposalView({ coupleNames, weddingDate, venue, city, ev
     setTimeout(() => setCopiedSection(null), 2000);
   };
 
-  const handleSave = async () => {
-    try {
-      await onSave();
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const downloadPDF = () => {
+  const downloadPDF = async () => {
+    const { default: html2pdf } = await import('html2pdf.js'); // ~800 kB, loaded only when needed
     const element = pdfRef.current;
     
     // Formatting filename
@@ -88,7 +77,7 @@ export default function ProposalView({ coupleNames, weddingDate, venue, city, ev
       }
       // Bullet points
       if (line.startsWith('* ') || line.startsWith('- ')) {
-        const cleanText = line.replace(/^[\*\-]\s+/, '');
+        const cleanText = line.replace(/^[*-]\s+/, '');
         return (
           <li key={idx} className={`list-disc ml-5 mb-2 leading-relaxed text-sm md:text-base ${isLight ? 'text-stone-700' : 'text-gray-300'}`}>
             {formatBoldText(cleanText)}
@@ -129,7 +118,7 @@ export default function ProposalView({ coupleNames, weddingDate, venue, city, ev
         return <h3 key={idx} style={{ fontFamily: 'Georgia, serif', color: '#855d14', fontSize: '16pt', fontWeight: 'bold', marginTop: '16pt', marginBottom: '8pt' }}>{line.replace(/^#+\s+/, '')}</h3>;
       }
       if (line.startsWith('* ') || line.startsWith('- ')) {
-        const cleanText = line.replace(/^[\*\-]\s+/, '').replace(/\*\*/g, '');
+        const cleanText = line.replace(/^[*-]\s+/, '').replace(/\*\*/g, '');
         return <li key={idx} style={{ color: '#334155', fontSize: '10.5pt', marginBottom: '4pt', marginLeft: '20px', listStyleType: 'disc' }}>{cleanText}</li>;
       }
       if (line.trim() === '') return <div key={idx} style={{ height: '6pt' }} />;
@@ -166,10 +155,10 @@ export default function ProposalView({ coupleNames, weddingDate, venue, city, ev
 
           {/* Save Proposal Button */}
           <button
-            onClick={handleSave}
-            disabled={isSaving || saveSuccess}
+            onClick={onSave}
+            disabled={isSaving || alreadySaved}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold tracking-wider uppercase transition-all cursor-pointer ${
-              saveSuccess 
+              alreadySaved
                 ? 'bg-emerald-500 text-white' 
                 : isLight
                   ? 'bg-gradient-to-r from-gold-600 to-gold-400 hover:from-gold-500 hover:to-gold-300 text-stone-950 hover:shadow-md'
@@ -181,7 +170,7 @@ export default function ProposalView({ coupleNames, weddingDate, venue, city, ev
                 <div className="w-4 h-4 border-2 border-stone-950 border-t-transparent rounded-full animate-spin"></div>
                 Saving...
               </>
-            ) : saveSuccess ? (
+            ) : alreadySaved ? (
               <>
                 <Check className="w-4 h-4" />
                 Saved!

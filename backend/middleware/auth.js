@@ -1,12 +1,9 @@
 const crypto = require('crypto');
 
-// Optional shared-secret protection for the API.
-//
-// When API_ACCESS_TOKEN is set, every /api request must send it as
-//   Authorization: Bearer <token>   (or the header  x-api-key: <token>).
-// When it is NOT set, the API stays open exactly as before (a warning is
-// logged at startup), so existing deployments keep working until the owner
-// opts in.
+// Shared-secret protection for the API. The saved proposals hold clients' names, venues and dates,
+// so the API fails closed: every /api request must send API_ACCESS_TOKEN as
+//   Authorization: Bearer <token>   (or the header  x-api-key: <token>),
+// and if the server has no token configured, /api answers 503 instead of serving data to anyone.
 function safeEqual(a, b) {
   const bufA = Buffer.from(String(a));
   const bufB = Buffer.from(String(b));
@@ -22,7 +19,9 @@ function extractToken(req) {
 
 function requireApiToken(req, res, next) {
   const expected = process.env.API_ACCESS_TOKEN;
-  if (!expected) return next();
+  if (!expected) {
+    return res.status(503).json({ error: 'The server is not configured: set API_ACCESS_TOKEN.' });
+  }
 
   const provided = extractToken(req);
   if (provided && safeEqual(provided, expected)) return next();

@@ -8,10 +8,10 @@ const PORT = process.env.PORT || 5002;
 
 async function start() {
   if (!process.env.API_ACCESS_TOKEN) {
-    console.warn('API_ACCESS_TOKEN is not set: the API is open to anyone who knows its URL.');
+    console.warn('API_ACCESS_TOKEN is not set: every /api request will be refused with 503.');
   }
   if (!process.env.CORS_ORIGIN) {
-    console.warn('CORS_ORIGIN is not set: browser requests are allowed from any origin.');
+    console.warn('CORS_ORIGIN is not set: browsers on other origins (e.g. the Vercel app) cannot call the API.');
   }
 
   // Decide MySQL vs. local file BEFORE accepting requests, so early saves

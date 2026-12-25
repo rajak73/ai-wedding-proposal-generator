@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Sparkles, Calendar, MapPin, Gift, Clock, Award, FileText } from 'lucide-react';
 
 const EVENT_OPTIONS = ['Mehendi', 'Sangeet', 'Wedding Ceremony', 'Reception'];
@@ -12,15 +12,16 @@ const SPECIAL_REQUEST_SUGGESTIONS = [
   'Luxury leather album'
 ];
 
-export default function Form({ onSubmit, isLoading }) {
-  const [coupleNames, setCoupleNames] = useState('');
-  const [weddingDate, setWeddingDate] = useState('');
-  const [venue, setVenue] = useState('');
-  const [city, setCity] = useState('');
-  const [selectedEvents, setSelectedEvents] = useState([]);
-  const [packageType, setPackageType] = useState('Premium');
-  const [specialRequests, setSpecialRequests] = useState('');
-  const [theme, setTheme] = useState('dark');
+// `initial` refills the form after a failed generate, so staff can fix or retry without retyping.
+export default function Form({ onSubmit, isLoading, initial }) {
+  const [coupleNames, setCoupleNames] = useState(initial?.coupleNames ?? '');
+  const [weddingDate, setWeddingDate] = useState(initial?.weddingDate ?? '');
+  const [venue, setVenue] = useState(initial?.venue ?? '');
+  const [city, setCity] = useState(initial?.city ?? '');
+  const [selectedEvents, setSelectedEvents] = useState(initial?.events ?? []);
+  const [packageType, setPackageType] = useState(initial?.packageType ?? 'Premium');
+  const [specialRequests, setSpecialRequests] = useState(initial?.specialRequests ?? '');
+  const [theme, setTheme] = useState(initial?.theme ?? 'dark');
   const [errors, setErrors] = useState({});
 
   const handleEventChange = (event) => {
