@@ -32,8 +32,8 @@ In the Render Web Service settings, navigate to the **Environment** tab and add 
 | :--- | :--- | :--- |
 | `GROQ_API_KEY` | *(from console.groq.com)* | Required for AI generation. |
 | `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | *(your MySQL provider)* | Production database. Without it the backend falls back to a local JSON file that Render deletes on every deploy/restart. |
-| `API_ACCESS_TOKEN` | *(a long random string)* | Strongly recommended: protects the saved client proposals and your Groq quota. Share it only with studio staff; the frontend asks for it once per browser. |
-| `CORS_ORIGIN` | `https://your-app.vercel.app` | Your Vercel URL (comma-separated if several). |
+| `API_ACCESS_TOKEN` | *(a long random string)* | Required: without it every `/api` request is refused with 503. Protects the saved client proposals and your Groq quota. Share it only with studio staff; the frontend asks for it once per browser. |
+| `CORS_ORIGIN` | `https://your-app.vercel.app` | Required when the frontend calls the Render URL directly: your Vercel URL (comma-separated if several). Without it browsers on other origins are refused. |
 | `GENERATE_RATE_LIMIT_PER_HOUR` | `20` | Optional per-IP limit on AI generations. |
 
 Render sets `PORT` automatically.

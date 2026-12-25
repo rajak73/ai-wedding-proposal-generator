@@ -1,6 +1,13 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
 
+// After a few seconds, explain the wait: the free backend sleeps when idle and can take up to a minute to wake.
 export default function Spinner() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
       <div className="relative w-24 h-24 mb-8">
@@ -19,6 +26,11 @@ export default function Spinner() {
       <p className="text-gray-400 text-sm max-w-xs leading-relaxed">
         Our AI engine is crafting custom photographer introductions, event coverage schedules, and pre-wedding concepts...
       </p>
+      {slow && (
+        <p role="status" className="text-gold-300/80 text-xs max-w-xs leading-relaxed mt-4">
+          Waking up the server. The first request after a quiet spell can take up to a minute.
+        </p>
+      )}
     </div>
   );
 }
