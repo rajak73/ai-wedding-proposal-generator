@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://thereelshoot-proposal-api.onrender.com/api/:path*"
+      "destination": "https://ai-wedding-proposal-backend.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
